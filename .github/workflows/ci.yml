@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    name: Panel ${{ matrix.panel }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        panel: ['1.15.2', '1.12.4']
+    services:
+      database:
+        image: mysql:8
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: yes
+          MYSQL_DATABASE: testing
+        ports:
+          - 3306
+    env:
+      DB_PORT: ${{ job.services.database.ports[3306] }}
+      DB_USERNAME: root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, cli, curl, gd, mbstring, mysql, openssl, pdo, tokenizer, xml, zip
+          tools: composer:v2
+          coverage: none
+      - name: Panel source
+        run: |
+          mkdir panel pristine
+          curl -fsSL "https://github.com/pterodactyl/panel/archive/refs/tags/v${{ matrix.panel }}.tar.gz" | tar xz --strip-components=1 -C panel
+          cp -a panel/. pristine/
+          cp panel/.env.ci panel/.env
+          composer install --working-dir=panel --no-interaction --no-progress --prefer-dist
+          (cd panel && php artisan migrate --force --seed)
+      - name: Install the add-on
+        run: |
+          bash install.sh --panel panel
+          mkdir -p panel/tests/Integration/Roles
+          cp tests/php/*.php panel/tests/Integration/Roles/
+      - name: Code style
+        working-directory: panel
+        run: vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php --dry-run --diff --using-cache=no --path-mode=intersection -- $(grep '\.php$' .roles-addon/files.txt)
+      - name: PHPUnit
+        working-directory: panel
+        run: vendor/bin/phpunit --testdox tests/Integration/Roles
+        env:
+          SKIP_MIGRATIONS: 1
+      - name: Uninstall restores the panel
+        run: |
+          bash install.sh --panel panel --uninstall
+          rm -r panel/tests/Integration/Roles
+          diff -r -q -x .env -x vendor -x storage -x bootstrap -x .phpunit.result.cache pristine panel
