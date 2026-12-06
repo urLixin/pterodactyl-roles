@@ -3,12 +3,12 @@
 namespace Pterodactyl\Roles\Http;
 
 use Illuminate\View\View;
-use Illuminate\Http\Request;
 use Pterodactyl\Roles\Role;
+use Illuminate\Http\Request;
 use Pterodactyl\Models\User;
 use Illuminate\Validation\Rule;
-use Pterodactyl\Roles\Permissions;
 use Pterodactyl\Facades\Activity;
+use Pterodactyl\Roles\Permissions;
 use Illuminate\Http\RedirectResponse;
 use Prologue\Alerts\AlertsMessageBag;
 use Pterodactyl\Exceptions\DisplayException;

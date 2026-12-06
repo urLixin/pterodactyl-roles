@@ -3,8 +3,8 @@
 namespace Pterodactyl\Roles\Http;
 
 use Illuminate\Http\Request;
-use Pterodactyl\Models\Server;
 use Pterodactyl\Roles\Staff;
+use Pterodactyl\Models\Server;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Pterodactyl\Exceptions\Http\Server\ServerStateConflictException;
 use Pterodactyl\Http\Middleware\Api\Client\Server\AuthenticateServerAccess as Stock;

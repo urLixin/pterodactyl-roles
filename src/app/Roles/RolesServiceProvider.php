@@ -8,10 +8,10 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
-use Pterodactyl\Http\Controllers\Admin\UserController;
 use Pterodactyl\Http\Middleware\AdminAuthenticate;
-use Pterodactyl\Http\Middleware\RequireTwoFactorAuthentication;
+use Pterodactyl\Http\Controllers\Admin\UserController;
 use Pterodactyl\Services\Servers\GetUserPermissionsService;
+use Pterodactyl\Http\Middleware\RequireTwoFactorAuthentication;
 use Pterodactyl\Roles\GetUserPermissionsService as StaffServerPermissions;
 use Pterodactyl\Http\Middleware\Api\Client\Server\AuthenticateServerAccess;
 

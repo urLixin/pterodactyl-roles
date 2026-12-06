@@ -235,7 +235,6 @@ final class Permissions
         'allocation.read', 'startup.read', 'schedule.read', 'user.read', 'database.read',
     ];
 
-
     /** @return string[] every grantable permission key */
     public static function all(): array
     {
