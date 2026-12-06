@@ -15,7 +15,7 @@
 # Ports: panel 127.0.0.1:8215, Wings API 8481, Wings SFTP 2281, MySQL 127.0.0.1:33215.
 set -euo pipefail
 
-VERSION=${2:-${MIM_PTERO_VERSION:-1.15.2}}
+VERSION=${2:-${PRR_PTERO_VERSION:-1.15.2}}
 WORK=${WORK:-$HOME/prr-work}
 PHP_IMAGE=${PHP_IMAGE:-pterodactyl-php:8.3}   # any PHP 8.3 image with composer and the panel's extensions
 NODE_IMAGE=${NODE_IMAGE:-node:22-bookworm}
