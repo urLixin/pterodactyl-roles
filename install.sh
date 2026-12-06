@@ -34,7 +34,9 @@ FORM_LINE='        return (bool) $this->user()->root_admin;'
 
 die() { echo "install.sh: $*" >&2; exit 1; }
 say() { echo "install.sh: $*"; }
-art() { (cd "$PANEL" && php artisan "$@"); }
+# ARTISAN overrides how artisan runs (the test rig runs it inside a container).
+ART=${ARTISAN:-php artisan}
+art() { (cd "$PANEL" && $ART "$@"); }
 
 [ -f "$PANEL/artisan" ] && [ -f "$PANEL/$APP" ] && [ -f "$PANEL/$FORM" ] \
     || die "$PANEL does not look like a Pterodactyl panel (need artisan, $APP and $FORM); use --panel DIR"
@@ -43,7 +45,7 @@ added_files() { (cd "$SRC" && find . -type f | sed 's|^\./||' | sort); }
 
 install() {
     [ -d "$STATE" ] && die "already installed (found $STATE); run --uninstall first to reinstall"
-    command -v php >/dev/null 2>&1 || die "php not found"
+    [ -n "${ARTISAN:-}" ] || command -v php >/dev/null 2>&1 || die "php not found"
 
     local f
     while read -r f; do
