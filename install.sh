@@ -67,14 +67,21 @@ install() {
         cp "$SRC/$f" "$PANEL/$f"
     done < "$STATE/files.txt"
 
-    awk -v anchor="$PROVIDER_ANCHOR" -v mark="$MARK" '
+    # Strings go through ENVIRON: awk -v would eat the backslashes in the class names.
+    ANCHOR=$PROVIDER_ANCHOR MARK=$MARK awk '
         { print }
-        $0 == anchor { print "        Pterodactyl\\Roles\\RolesServiceProvider::class, " mark }
+        $0 == ENVIRON["ANCHOR"] { print "        Pterodactyl\\Roles\\RolesServiceProvider::class, " ENVIRON["MARK"] }
     ' "$STATE/backup/$APP" > "$PANEL/$APP"
-    awk -v line="$FORM_LINE" -v mark="$MARK" '
-        $0 == line { print "        return \\Pterodactyl\\Roles\\Staff::isStaff($this->user()); " mark; next }
+    LINE=$FORM_LINE MARK=$MARK awk '
+        $0 == ENVIRON["LINE"] { print "        return \\Pterodactyl\\Roles\\Staff::isStaff($this->user()); " ENVIRON["MARK"]; next }
         { print }
     ' "$STATE/backup/$FORM" > "$PANEL/$FORM"
+    for f in "$APP" "$FORM"; do
+        if [ "$(grep -cF "$MARK" "$PANEL/$f")" != 1 ]; then
+            cp -p "$STATE/backup/$APP" "$PANEL/$APP"; cp -p "$STATE/backup/$FORM" "$PANEL/$FORM"
+            die "patching $f failed; both files restored, the added files are still listed in $STATE/files.txt"
+        fi
+    done
 
     local owner; owner=$(stat -c '%u:%g' "$PANEL")
     if [ "$(id -u)" = 0 ]; then
