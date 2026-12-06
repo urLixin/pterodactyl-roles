@@ -111,7 +111,7 @@ class RolesTest extends IntegrationTestCase
         $this->actingAs($root)->get('/admin/roles')->assertOk()->assertSee('Helper')->assertSee($root->email);
     }
 
-    public function testCustomerServerAccessFollowsThePermission(): void
+    public function testViewPermissionOpensCustomerServersReadOnly(): void
     {
         [, $server] = $this->generateTestAccount();
         $this->grant('Helper', ['client.servers.view']);
@@ -121,15 +121,23 @@ class RolesTest extends IntegrationTestCase
             ->assertJsonPath('meta.user_permissions', Permissions::CLIENT_READ);
         $this->actingAs($helper)->postJson("/api/client/servers/$server->uuid/power", ['signal' => 'start'])->assertForbidden();
         $this->actingAs($helper)->postJson("/api/client/servers/$server->uuid/command", ['command' => 'say hi'])->assertForbidden();
+    }
 
-        // The API guard keeps the user it resolved first; forget it so the new role is read.
+    public function testControlPermissionGivesFullControl(): void
+    {
+        [, $server] = $this->generateTestAccount();
         $this->grant('Helper', ['client.servers.control']);
-        $this->app['auth']->forgetGuards();
-        $this->actingAs($helper->fresh())->getJson("/api/client/servers/$server->uuid")->assertJsonPath('meta.user_permissions', ['*']);
 
-        $this->grant('Helper', []);
-        $this->app['auth']->forgetGuards();
-        $this->actingAs($helper->fresh())->getJson("/api/client/servers/$server->uuid")->assertNotFound();
+        $this->actingAs($this->staff('Helper'))->getJson("/api/client/servers/$server->uuid")->assertOk()
+            ->assertJsonPath('meta.user_permissions', ['*']);
+    }
+
+    public function testStaffWithoutServerPermissionsDoNotSeeCustomerServers(): void
+    {
+        [, $server] = $this->generateTestAccount();
+        $this->grant('Helper', ['servers.view']);
+
+        $this->actingAs($this->staff('Helper'))->getJson("/api/client/servers/$server->uuid")->assertNotFound();
     }
 
     public function testStaffOnlyManageUsersRankedBelowThemAndNeverGrantRootAdmin(): void
