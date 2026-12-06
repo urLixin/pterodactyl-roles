@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Pterodactyl Roles: install or remove the staff roles add-on on a Pterodactyl panel.
+#
+#   ./install.sh [--panel DIR]                install (default panel: /var/www/pterodactyl)
+#   ./install.sh [--panel DIR] --uninstall    remove it, drop its tables, restore the patched files
+#
+# What it changes in the panel:
+#   - adds the files under src/ (listed in DIR/.roles-addon/files.txt)
+#   - config/app.php: registers Pterodactyl\Roles\RolesServiceProvider (one line)
+#   - app/Http/Requests/Admin/AdminFormRequest.php: admin forms accept staff (one line)
+#   - runs the migration (tables staff_roles, column users.staff_role_id) and clears caches
+# Originals of the two patched files are kept in DIR/.roles-addon/backup. No frontend build.
+set -euo pipefail
+
+PANEL=/var/www/pterodactyl
+ACTION=install
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --panel) PANEL=${2:?--panel needs a directory}; shift 2 ;;
+        --uninstall) ACTION=uninstall; shift ;;
+        -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "install.sh: unknown option '$1' (see --help)" >&2; exit 2 ;;
+    esac
+done
+
+SRC=$(cd "$(dirname "$0")" && pwd)/src
+STATE=$PANEL/.roles-addon
+APP=config/app.php
+FORM=app/Http/Requests/Admin/AdminFormRequest.php
+MIGRATION=database/migrations/2026_12_06_000000_create_staff_roles.php
+MARK='// pterodactyl-roles'
+PROVIDER_ANCHOR='        Pterodactyl\Providers\ViewComposerServiceProvider::class,'
+FORM_LINE='        return (bool) $this->user()->root_admin;'
+
+die() { echo "install.sh: $*" >&2; exit 1; }
+say() { echo "install.sh: $*"; }
+art() { (cd "$PANEL" && php artisan "$@"); }
+
+[ -f "$PANEL/artisan" ] && [ -f "$PANEL/$APP" ] && [ -f "$PANEL/$FORM" ] \
+    || die "$PANEL does not look like a Pterodactyl panel (need artisan, $APP and $FORM); use --panel DIR"
+
+added_files() { (cd "$SRC" && find . -type f | sed 's|^\./||' | sort); }
+
+install() {
+    [ -d "$STATE" ] && die "already installed (found $STATE); run --uninstall first to reinstall"
+    command -v php >/dev/null 2>&1 || die "php not found"
+
+    local f
+    while read -r f; do
+        [ -e "$PANEL/$f" ] && die "$f already exists in the panel; refusing to overwrite it"
+    done < <(added_files)
+    grep -q "$MARK" "$PANEL/$APP" "$PANEL/$FORM" && die "the panel already has $MARK lines; restore those files first"
+    grep -qxF "$PROVIDER_ANCHOR" "$PANEL/$APP" \
+        || die "could not find ViewComposerServiceProvider in $APP (modified panel?); see README 'Manual install'"
+    [ "$(grep -cxF "$FORM_LINE" "$PANEL/$FORM")" = 1 ] \
+        || die "$FORM does not look stock (modified panel?); see README 'Manual install'"
+
+    mkdir -p "$STATE/backup/$(dirname "$APP")" "$STATE/backup/$(dirname "$FORM")"
+    cp -p "$PANEL/$APP" "$STATE/backup/$APP"
+    cp -p "$PANEL/$FORM" "$STATE/backup/$FORM"
+    added_files > "$STATE/files.txt"
+
+    while read -r f; do
+        mkdir -p "$PANEL/$(dirname "$f")"
+        cp "$SRC/$f" "$PANEL/$f"
+    done < "$STATE/files.txt"
+
+    awk -v anchor="$PROVIDER_ANCHOR" -v mark="$MARK" '
+        { print }
+        $0 == anchor { print "        Pterodactyl\\Roles\\RolesServiceProvider::class, " mark }
+    ' "$STATE/backup/$APP" > "$PANEL/$APP"
+    awk -v line="$FORM_LINE" -v mark="$MARK" '
+        $0 == line { print "        return \\Pterodactyl\\Roles\\Staff::isStaff($this->user()); " mark; next }
+        { print }
+    ' "$STATE/backup/$FORM" > "$PANEL/$FORM"
+
+    local owner; owner=$(stat -c '%u:%g' "$PANEL")
+    if [ "$(id -u)" = 0 ]; then
+        while read -r f; do chown "$owner" "$PANEL/$f"; done < "$STATE/files.txt"
+    fi
+
+    art migrate --force --path="$MIGRATION" >/dev/null || die "migration failed; run 'php artisan migrate --path=$MIGRATION' in $PANEL to see why"
+    art optimize:clear >/dev/null 2>&1 || true
+    say "installed. Open Admin -> Roles to rename roles, set their permissions and give them out."
+}
+
+uninstall() {
+    [ -d "$STATE" ] || die "not installed (no $STATE)"
+    local f
+    # Drop our tables while our files are still there. Every staff member loses admin access.
+    art migrate:reset --force --path="$MIGRATION" >/dev/null || die "could not roll back $MIGRATION; nothing was removed"
+    cp -p "$STATE/backup/$APP" "$PANEL/$APP"
+    cp -p "$STATE/backup/$FORM" "$PANEL/$FORM"
+    while read -r f; do
+        rm -f "$PANEL/$f"
+        local d; d=$(dirname "$f")
+        while [ "$d" != . ] && rmdir "$PANEL/$d" 2>/dev/null; do d=$(dirname "$d"); done
+    done < "$STATE/files.txt"
+    rm -rf "$STATE"
+    art optimize:clear >/dev/null 2>&1 || true
+    say "removed; $APP and $FORM are back to what they were before install."
+}
+
+"$ACTION"
