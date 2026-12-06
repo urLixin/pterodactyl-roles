@@ -72,7 +72,7 @@
     <div class="box roles-save">
         <div class="box-footer">
             <a href="{{ route('admin.roles') }}" class="btn btn-default">Back to roles</a>
-            <button type="submit" class="btn btn-primary pull-right">Save {{ $role->name }}</button>
+            <button type="submit" class="btn btn-primary pull-right">Save role</button>
         </div>
     </div>
 </form>
