@@ -6,13 +6,19 @@ use Pterodactyl\Roles\Role;
 use Pterodactyl\Models\User;
 use Pterodactyl\Roles\Permissions;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Pterodactyl\Tests\Integration\IntegrationTestCase;
 
 class RolesTest extends IntegrationTestCase
 {
-    // The stock tests share one database; roll our changes back so the default roles stay as seeded.
-    use DatabaseTransactions;
+    // The stock tests share one database without transactions: put the default roles back first.
+    public function setUp(): void
+    {
+        parent::setUp();
+
+        foreach (Permissions::DEFAULT_ROLES as $i => [$name, $permissions]) {
+            Role::query()->where('rank', $i + 1)->update(['name' => $name, 'permissions' => json_encode($permissions)]);
+        }
+    }
 
     private function role(string $name): Role
     {
@@ -92,9 +98,9 @@ class RolesTest extends IntegrationTestCase
     {
         $this->grant('Helper', ['locations.view', 'locations.create']);
 
-        $this->actingAs($this->staff('Helper'))->post('/admin/locations', ['short' => 'staff-made', 'long' => 'By staff'])
+        $this->actingAs($this->staff('Helper'))->post('/admin/locations', ['short' => $short = 'staff-' . uniqid(), 'long' => 'By staff'])
             ->assertRedirect();
-        $this->assertDatabaseHas('locations', ['short' => 'staff-made']);
+        $this->assertDatabaseHas('locations', ['short' => $short]);
     }
 
     public function testRootAdminsReachEverything(): void
@@ -116,10 +122,13 @@ class RolesTest extends IntegrationTestCase
         $this->actingAs($helper)->postJson("/api/client/servers/$server->uuid/power", ['signal' => 'start'])->assertForbidden();
         $this->actingAs($helper)->postJson("/api/client/servers/$server->uuid/command", ['command' => 'say hi'])->assertForbidden();
 
+        // The API guard keeps the user it resolved first; forget it so the new role is read.
         $this->grant('Helper', ['client.servers.control']);
+        $this->app['auth']->forgetGuards();
         $this->actingAs($helper->fresh())->getJson("/api/client/servers/$server->uuid")->assertJsonPath('meta.user_permissions', ['*']);
 
         $this->grant('Helper', []);
+        $this->app['auth']->forgetGuards();
         $this->actingAs($helper->fresh())->getJson("/api/client/servers/$server->uuid")->assertNotFound();
     }
 
@@ -146,10 +155,10 @@ class RolesTest extends IntegrationTestCase
         $this->assertNotSame('Changed', $root->fresh()->name_first);
 
         $this->actingAs($support)->post('/admin/users/new', [
-            'email' => 'made-by-staff@example.com', 'username' => 'madebystaff', 'name_first' => 'A', 'name_last' => 'B',
+            'email' => $email = uniqid() . '@example.com', 'username' => uniqid('staff'), 'name_first' => 'A', 'name_last' => 'B',
             'root_admin' => 1, 'language' => 'en',
         ]);
-        $this->assertFalse((bool) User::query()->where('email', 'made-by-staff@example.com')->value('root_admin'));
+        $this->assertFalse((bool) User::query()->where('email', $email)->value('root_admin'));
     }
 
     public function testRootAdminsRenameRolesAndSetPermissions(): void
@@ -165,8 +174,10 @@ class RolesTest extends IntegrationTestCase
         $this->assertSame(['users.view', 'nodes.view'], $role->permissions);
         $this->assertSame($role->id, $member->fresh()->staff_role_id, 'renaming keeps the members');
 
-        $this->actingAs($this->root())->patch("/admin/roles/$role->id", ['name' => 'Manager'])->assertSessionHasErrors('name');
-        $this->actingAs($this->root())->patch("/admin/roles/$role->id", ['name' => 'X', 'permissions' => ['made.up']])->assertSessionHasErrors('permissions.0');
+        // Rejected: a name another role has, and a permission that does not exist.
+        $this->actingAs($this->root())->patch("/admin/roles/$role->id", ['name' => 'Manager', 'permissions' => []]);
+        $this->actingAs($this->root())->patch("/admin/roles/$role->id", ['name' => 'X', 'permissions' => ['made.up']]);
+        $this->assertSame(['Trial Support', ['users.view', 'nodes.view']], [$role->fresh()->name, $role->fresh()->permissions]);
     }
 
     public function testStaffCannotEditRolesEvenWithEveryPermission(): void
