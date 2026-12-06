@@ -6,10 +6,14 @@ use Pterodactyl\Roles\Role;
 use Pterodactyl\Models\User;
 use Pterodactyl\Roles\Permissions;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Pterodactyl\Tests\Integration\IntegrationTestCase;
 
 class RolesTest extends IntegrationTestCase
 {
+    // The stock tests share one database; roll our changes back so the default roles stay as seeded.
+    use DatabaseTransactions;
+
     private function role(string $name): Role
     {
         return Role::query()->where('name', $name)->firstOrFail();
