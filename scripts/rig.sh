@@ -191,7 +191,7 @@ install_addon() {
 uninstall_addon() {
     install_addon --uninstall
     # Everything but runtime files must match the untouched source tree.
-    diff -r -q -x .env -x .env.testing -x vendor -x node_modules -x storage -x bootstrap -x public -x tests \
+    diff -r -q -x .env -x .env.testing -x .phpunit.result.cache -x vendor -x node_modules -x storage -x bootstrap -x public -x tests \
         "$WORK/pristine-$VERSION" "$PANEL" && say "uninstall left the panel identical to stock $VERSION"
 }
 
