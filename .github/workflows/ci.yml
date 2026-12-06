@@ -24,9 +24,6 @@ jobs:
           MYSQL_DATABASE: testing
         ports:
           - 3306
-    env:
-      DB_PORT: ${{ job.services.database.ports[3306] }}
-      DB_USERNAME: root
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -43,11 +40,17 @@ jobs:
           cp panel/.env.ci panel/.env
           composer install --working-dir=panel --no-interaction --no-progress --prefer-dist
           (cd panel && php artisan migrate --force --seed)
+        env:
+          DB_PORT: ${{ job.services.database.ports[3306] }}
+          DB_USERNAME: root
       - name: Install the add-on
         run: |
           bash install.sh --panel panel
           mkdir -p panel/tests/Integration/Roles
           cp tests/php/*.php panel/tests/Integration/Roles/
+        env:
+          DB_PORT: ${{ job.services.database.ports[3306] }}
+          DB_USERNAME: root
       - name: Code style
         working-directory: panel
         run: vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php --dry-run --diff --using-cache=no --path-mode=intersection -- $(grep '\.php$' .roles-addon/files.txt)
@@ -56,8 +59,13 @@ jobs:
         run: vendor/bin/phpunit --testdox tests/Integration/Roles
         env:
           SKIP_MIGRATIONS: 1
+          DB_PORT: ${{ job.services.database.ports[3306] }}
+          DB_USERNAME: root
       - name: Uninstall restores the panel
         run: |
           bash install.sh --panel panel --uninstall
           rm -r panel/tests/Integration/Roles
           diff -r -q -x .env -x vendor -x storage -x bootstrap -x .phpunit.result.cache pristine panel
+        env:
+          DB_PORT: ${{ job.services.database.ports[3306] }}
+          DB_USERNAME: root
