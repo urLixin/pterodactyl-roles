@@ -15,107 +15,115 @@
 @section('content')
 <div class="row">
     <div class="col-xs-12">
-        <div class="nav-tabs-custom" id="rolesTabs">
+        <div class="nav-tabs-custom nav-tabs-floating" id="rolesTabs">
             <ul class="nav nav-tabs">
                 <li class="active"><a href="#roles" data-toggle="tab"><i class="fa fa-id-badge"></i> Roles <span class="badge">{{ $roles->count() }}</span></a></li>
                 <li><a href="#members" data-toggle="tab"><i class="fa fa-users"></i> Members <span class="badge">{{ $members->count() }}</span></a></li>
             </ul>
-            <div class="tab-content">
-                <div class="tab-pane active" id="roles">
-                    <p class="text-muted">
-                        Highest rank first. Staff can only edit or delete users ranked below them.
-                        Root admins sit above every role and always have every permission.
-                    </p>
-                    <div class="table-responsive no-padding">
-                        <table class="table table-hover">
-                            <thead>
-                                <tr>
-                                    <th style="width: 60px;">Rank</th>
-                                    <th>Name</th>
-                                    <th style="width: 110px;">Members</th>
-                                    <th style="width: 260px;">Permissions</th>
-                                    <th style="width: 80px;"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($roles as $role)
-                                    @php($pct = $total ? round(count($role->permissions) / $total * 100) : 0)
+        </div>
+        <div class="tab-content">
+            <div class="tab-pane active" id="roles">
+                <div class="box">
+                    <div class="box-body">
+                        <p class="text-muted">
+                            Highest rank first. Staff can only edit or delete users ranked below them.
+                            Root admins sit above every role and always have every permission.
+                        </p>
+                        <div class="table-responsive no-padding">
+                            <table class="table table-hover">
+                                <thead>
                                     <tr>
-                                        <td><span class="label label-default">{{ $role->rank }}</span></td>
-                                        <td><a href="{{ route('admin.roles.view', $role->id) }}"><strong>{{ $role->name }}</strong></a></td>
-                                        <td>{{ $role->users_count }}</td>
-                                        <td>
-                                            <div class="progress progress-xs" style="margin: 6px 0 2px;">
-                                                <div class="progress-bar progress-bar-primary" style="width: {{ $pct }}%"></div>
-                                            </div>
-                                            <small class="text-muted">{{ count($role->permissions) }} of {{ $total }}</small>
-                                        </td>
-                                        <td class="text-right">
-                                            <a href="{{ route('admin.roles.view', $role->id) }}" class="btn btn-xs btn-primary">Edit</a>
-                                        </td>
+                                        <th style="width: 60px;">Rank</th>
+                                        <th>Name</th>
+                                        <th style="width: 110px;">Members</th>
+                                        <th style="width: 260px;">Permissions</th>
+                                        <th style="width: 80px;"></th>
                                     </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    @foreach ($roles as $role)
+                                        @php($pct = $total ? round(count($role->permissions) / $total * 100) : 0)
+                                        <tr>
+                                            <td>{{ $role->rank }}</td>
+                                            <td><a href="{{ route('admin.roles.view', $role->id) }}"><strong>{{ $role->name }}</strong></a></td>
+                                            <td>{{ $role->users_count }}</td>
+                                            <td>
+                                                <div class="progress progress-xs" style="margin: 6px 0 2px; background: #515f6c;">
+                                                    <div class="progress-bar progress-bar-primary" style="width: {{ $pct }}%"></div>
+                                                </div>
+                                                <small class="text-muted">{{ count($role->permissions) }} of {{ $total }}</small>
+                                            </td>
+                                            <td class="text-right">
+                                                <a href="{{ route('admin.roles.view', $role->id) }}" class="btn btn-xs btn-primary">Edit</a>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
+            </div>
 
-                <div class="tab-pane" id="members">
-                    <form action="{{ route('admin.roles.assign') }}" method="POST" class="row" style="margin-bottom: 10px;">
-                        {!! csrf_field() !!}
-                        <div class="col-sm-5 form-group">
-                            <label for="assignUser" class="control-label">User</label>
-                            <input type="text" id="assignUser" name="user" class="form-control" placeholder="Email or username" required>
-                        </div>
-                        <div class="col-sm-4 form-group">
-                            <label for="assignRole" class="control-label">Role</label>
-                            <select id="assignRole" name="role" class="form-control">
-                                @foreach ($roles as $role)
-                                    <option value="{{ $role->id }}">{{ $role->name }}</option>
-                                @endforeach
-                                <option value="">No role (remove from staff)</option>
-                            </select>
-                        </div>
-                        <div class="col-sm-3 form-group">
-                            <label class="control-label hidden-xs">&nbsp;</label>
-                            <button type="submit" class="btn btn-success btn-block">Give role</button>
-                        </div>
-                    </form>
-                    <div class="table-responsive no-padding">
-                        <table class="table table-hover">
-                            <thead>
-                                <tr>
-                                    <th>User</th>
-                                    <th>Email</th>
-                                    <th>Role</th>
-                                    <th style="width: 90px;">2FA</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse ($members as $member)
+            <div class="tab-pane" id="members">
+                <div class="box">
+                    <div class="box-body">
+                        <form action="{{ route('admin.roles.assign') }}" method="POST" class="row" style="margin-bottom: 10px;">
+                            {!! csrf_field() !!}
+                            <div class="col-sm-5 form-group">
+                                <label for="assignUser" class="control-label">User</label>
+                                <input type="text" id="assignUser" name="user" class="form-control" placeholder="Email or username" required>
+                            </div>
+                            <div class="col-sm-4 form-group">
+                                <label for="assignRole" class="control-label">Role</label>
+                                <select id="assignRole" name="role" class="form-control">
+                                    @foreach ($roles as $role)
+                                        <option value="{{ $role->id }}">{{ $role->name }}</option>
+                                    @endforeach
+                                    <option value="">No role (remove from staff)</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-3 form-group">
+                                <label class="control-label hidden-xs">&nbsp;</label>
+                                <button type="submit" class="btn btn-success btn-block">Give role</button>
+                            </div>
+                        </form>
+                        <div class="table-responsive no-padding">
+                            <table class="table table-hover">
+                                <thead>
                                     <tr>
-                                        <td><a href="{{ route('admin.users.view', $member->id) }}">{{ $member->username }}</a></td>
-                                        <td><code>{{ $member->email }}</code></td>
-                                        <td>
-                                            @if ($member->root_admin)
-                                                <span class="label label-danger">Root admin</span>
-                                            @else
-                                                <a href="{{ route('admin.roles.view', $member->staff_role_id) }}" class="label label-primary">{{ $member->staffRole?->name }}</a>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if ($member->use_totp)
-                                                <span class="label label-success">On</span>
-                                            @else
-                                                <span class="label label-warning">Off</span>
-                                            @endif
-                                        </td>
+                                        <th>User</th>
+                                        <th>Email</th>
+                                        <th>Role</th>
+                                        <th style="width: 90px;">2FA</th>
                                     </tr>
-                                @empty
-                                    <tr><td colspan="4" class="text-muted text-center">Nobody has a role yet.</td></tr>
-                                @endforelse
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    @forelse ($members as $member)
+                                        <tr>
+                                            <td><a href="{{ route('admin.users.view', $member->id) }}">{{ $member->username }}</a></td>
+                                            <td><code>{{ $member->email }}</code></td>
+                                            <td>
+                                                @if ($member->root_admin)
+                                                    <span class="label label-danger">Root admin</span>
+                                                @else
+                                                    <a href="{{ route('admin.roles.view', $member->staff_role_id) }}" class="label label-primary">{{ $member->staffRole?->name }}</a>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                @if ($member->use_totp)
+                                                    <span class="label label-success">On</span>
+                                                @else
+                                                    <span class="label label-warning">Off</span>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr><td colspan="4" class="text-muted text-center">Nobody has a role yet.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             </div>
