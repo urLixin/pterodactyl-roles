@@ -44,7 +44,7 @@ art() { (cd "$PANEL" && $ART "$@"); }
 added_files() { (cd "$SRC" && find . -type f | sed 's|^\./||' | sort); }
 
 install() {
-    [ -d "$STATE" ] && die "already installed (found $STATE); run --uninstall first to reinstall"
+    [ -d "$STATE" ] && die "already installed (found $STATE); run --uninstall first to reinstall (also after a panel update)"
     [ -n "${ARTISAN:-}" ] || command -v php >/dev/null 2>&1 || die "php not found"
 
     local f
@@ -93,13 +93,41 @@ install() {
     say "installed. Open Admin -> Roles to rename roles, set their permissions and give them out."
 }
 
+# Prints the panel's copy of $1 without our lines. Working on the current file, not the backup,
+# keeps what a panel update or another add-on changed in it since the install.
+unpatched() {
+    LINE=$FORM_LINE MARK=$MARK awk '
+        !index($0, ENVIRON["MARK"]) { print; next }
+        index($0, "Staff::isStaff") { print ENVIRON["LINE"] }
+    ' "$PANEL/$1"
+}
+
+# Puts $1 back using the text in $2; the backup itself when nothing else changed, so it is byte for byte.
+restore() {
+    if [ "$(cat "$2")" = "$(cat "$STATE/backup/$1")" ]; then
+        cp -p "$STATE/backup/$1" "$PANEL/$1"
+    else
+        cat "$2" > "$PANEL/$1"   # keeps the file's owner and mode
+        say "$1 changed since the install: removed only the add-on's lines"
+    fi
+}
+
 uninstall() {
     [ -d "$STATE" ] || die "not installed (no $STATE)"
-    local f
+    local f tmp
+    tmp=$(mktemp -d)
+    unpatched "$APP" > "$tmp/app"
+    unpatched "$FORM" > "$tmp/form"
+    if grep -qF 'Pterodactyl\Roles\' "$tmp/app" "$tmp/form"; then
+        rm -rf "$tmp"
+        die "$APP or $FORM still uses Pterodactyl\\Roles outside the '$MARK' lines; remove that by hand first. Nothing was removed"
+    fi
     # Drop our tables while our files are still there. Every staff member loses admin access.
-    art migrate:reset --force --path="$MIGRATION" >/dev/null || die "could not roll back $MIGRATION; nothing was removed"
-    cp -p "$STATE/backup/$APP" "$PANEL/$APP"
-    cp -p "$STATE/backup/$FORM" "$PANEL/$FORM"
+    art migrate:reset --force --path="$MIGRATION" >/dev/null \
+        || { rm -rf "$tmp"; die "could not roll back $MIGRATION; nothing was removed"; }
+    restore "$APP" "$tmp/app"
+    restore "$FORM" "$tmp/form"
+    rm -rf "$tmp"
     while read -r f; do
         rm -f "$PANEL/$f"
         local d; d=$(dirname "$f")
@@ -107,7 +135,7 @@ uninstall() {
     done < "$STATE/files.txt"
     rm -rf "$STATE"
     art optimize:clear >/dev/null 2>&1 || true
-    say "removed; $APP and $FORM are back to what they were before install."
+    say "removed; $APP and $FORM no longer load the add-on."
 }
 
 "$ACTION"

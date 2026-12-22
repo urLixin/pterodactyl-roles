@@ -82,6 +82,7 @@ sudo bash install.sh --uninstall
 
 This drops the `staff_roles` table and the `users.staff_role_id` column, restores the two patched files
 byte for byte, and removes the added files. Everyone who only had a role loses admin access.
+Changes made to those two files since the install, by a panel update or another add-on, are kept.
 
 ## How it hooks in
 
